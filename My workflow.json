@@ -1,0 +1,234 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1520,
+        -96
+      ],
+      "id": "84fb8df6-80b9-432b-b8c3-7686a78ed4eb",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/workspaces/n8n-portfolio/levantamento_consolidado_final.csv",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1328,
+        -96
+      ],
+      "id": "b4d5fe78-9319-4a8e-9cec-d2b7831ec5ff",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/workspaces/n8n-portfolio/mapeamentoComportamentoConsumidorPerplexity.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1328,
+        -304
+      ],
+      "id": "082de188-1fc5-45d1-852f-fe844d266d5a",
+      "name": "Read/Write Files from Disk1"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/workspaces/n8n-portfolio/mapeamentoComportamentoConsumidorGrok.txt",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        -1328,
+        112
+      ],
+      "id": "2b1c5b59-092d-4550-a3a1-1d98a8be9eb8",
+      "name": "Read/Write Files from Disk2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// =====================================================================\n// CODE NODE - Cruzamento CSV x TXTs\n// =====================================================================\n\n// 1. CAPTURA DOS INPUTS (Ajuste os nomes dos nós se necessário)\nconst petShops = $('Read/Write Files from Disk').all().map(item => item.json);\nconst texto1 = $('Read/Write Files from Disk1').first().json.data || '';\nconst texto2 = $('Read/Write Files from Disk2').first().json.data || '';\n\nconst textoConcatenado = `${texto1}\\n${texto2}`;\n\n// 2. FUNÇÃO DE HIGIENIZAÇÃO RIGOROSA\nfunction sanitizar(str) {\n  if (!str) return '';\n  return str.toString()\n    .toLowerCase()\n    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '') // Tira acento\n    .replace(/[^a-z0-9\\s]/g, '') // Remove todos os símbolos (ex: ' )\n    .replace(/\\s+/g, ' ').trim();\n}\n\nconst textoGigadeSanitizado = sanitizar(textoConcatenado);\n\n// 3. TERMOS GENÉRICOS (Para extrair o nome núcleo)\nconst termosGenericos = [\n  ' em bento ribeiro', ' bento ribeiro', ' em madureira', ' madureira', \n  ' rocha miranda', ' honorio gurgel', ' turiacu', ' oswaldo cruz',\n  ' pet shop', ' petshop', ' clinica veterinaria', ' ltda'\n];\n\nfunction extrairNomeNucleo(nomeOriginal) {\n  let nome = sanitizar(nomeOriginal);\n  for (const termo of termosGenericos) {\n    nome = nome.replace(termo, '');\n  }\n  return nome.trim();\n}\n\n// 4. CLASSIFICAÇÃO\nconst presenca_digital = [];\nconst fantasmas_sem_rastro = [];\n\nfor (const petShop of petShops) {\n  const nomeOriginal = petShop.Nome || '';\n  const nomeNucleo = extrairNomeNucleo(nomeOriginal);\n  \n  let encontrado = false;\n\n  // Busca 1: O núcleo limpo aparece na string gigante? (ex: \"bambas\", \"sape\")\n  if (nomeNucleo.length > 3 && textoGigadeSanitizado.includes(nomeNucleo)) {\n    encontrado = true;\n  }\n  \n  // Tratativas Manuais Baseadas no Contexto da Pesquisa (Os casos difíceis)\n  const manualOverrides = ['mello', 'golcao', 'facedog', 'roldan', 'vitoria pet', 'forthpet', 'pet 021', 'thaycao', 'modinha', 'bichos forever', 'anjos de patas', 'sansao', 'bambas', 'pet select', 'fiel', 'sape'];\n  \n  for (const override of manualOverrides) {\n     if (nomeNucleo.includes(override) && textoGigadeSanitizado.includes(override)) {\n         encontrado = true;\n     }\n  }\n\n  // Descarte\n  if (encontrado) {\n    presenca_digital.push(petShop);\n  } else {\n    fantasmas_sem_rastro.push(petShop);\n  }\n}\n\n// 5. RETORNO CORRETO PRO N8N\nreturn [\n  {\n    json: {\n      total_analisado: petShops.length,\n      total_com_presenca: presenca_digital.length,\n      total_fantasmas: fantasmas_sem_rastro.length,\n      presenca_digital: presenca_digital,\n      fantasmas_sem_rastro: fantasmas_sem_rastro\n    }\n  }\n];\n// ATENÇÃO: NÃO COLE MAIS NADA ABAIXO DESSA LINHA."
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1104,
+        112
+      ],
+      "id": "59c08eba-f4ca-4daa-a9a4-8339b9a014d3",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -864,
+        -160
+      ],
+      "id": "b4e83858-3b99-4bae-a04d-fabe1a8e2971",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "grok-beta",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatXAiGrok",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        48
+      ],
+      "id": "e0f703a2-0332-48a8-ae06-ff91c31f90e6",
+      "name": "xAI Grok Chat Model",
+      "credentials": {
+        "xAiApi": {
+          "id": "pKiPAivrm1Xyt2z8",
+          "name": "xAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "Aja como um Analista Sênior de Inteligência de Mercado. Você receberá como entrada (input) um JSON contendo uma lista de pet shops locais classificados em \"Com Presença Digital\" e \"Fantasmas\" (sem rastros), além de resumos qualitativos extraídos de redes sociais e plataformas de avaliação.\n\nSeu objetivo é analisar esses dados e redigir um Relatório Técnico de Inteligência Competitiva focado em expansão local, atendendo diretamente a dois objetivos principais do cliente: mapeamento da concorrência e entendimento do comportamento do consumidor pet.\n\nO relatório deve ser profissional, altamente acionável e estruturado com os seguintes tópicos:\n\n1. Resumo Executivo e Metodologia\n\nApresente o volume de dados analisados (ex: proporção de pet shops mapeados com e sem presença digital).\n\nDestaque brevemente a metodologia OSINT dupla utilizada: varredura horizontal de diretórios e redes sociais (Grok) cruzada com investigação vertical profunda de avaliações e registros públicos (Perplexity).\n\n2. Mapeamento da Concorrência (Pontos Fortes e Fracos)\n\nPontos Fortes do Mercado: Analise os dados para mostrar o que o consumidor local mais elogia (ex: atendimento humanizado, conveniência de serviços integrados e atendimento 24h).\n\nPontos Fracos e Oportunidades: Destaque a alta taxa de estabelecimentos \"fantasmas digitais\" (12% do mercado invisível) e as falhas operacionais das grandes redes da região (utilize os dados de reclamações do Reclame Aqui sobre mau atendimento e demora como exemplo).\n\nPosicionamento Estratégico: Recomende como o cliente deve se posicionar para explorar essas brechas deixadas tanto pelos pequenos pet shops desatualizados quanto pelas grandes franquias ineficientes.\n\n3. Proposta de Pesquisa Primária (Perfil do Consumidor)\n\nCom base nas lacunas de dados demográficos e de consumo não respondidas pelas redes sociais, redija a estrutura completa de um questionário digital (pronto para o cliente aplicar via Google Forms ou Typeform).\n\nInclua de 5 a 7 perguntas estratégicas desenhadas para capturar: ticket médio, frequência de compra, preferência de canal de atendimento (ex: WhatsApp vs. Presencial) e as principais dores do tutor local em relação à saúde e estética do pet.\n\nFormate a saída utilizando Markdown, com títulos claros, bullet points concisos e linguagem voltada para negócios. Não invente dados ou nomes de concorrentes; restrinja sua análise estritamente aos insumos fornecidos no input",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -720,
+        48
+      ],
+      "id": "6d2e908f-85b9-4ebe-b936-2ebe042b708b",
+      "name": "AI Agent Tool"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -768,
+        144
+      ],
+      "id": "c8fc9864-d4e2-4fc3-ad57-211dba577f5b",
+      "name": "Simple Memory"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk1": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "xAI Grok Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0f88fcfa-a74f-41dd-973e-861eba1bafcb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2e023cee06bc418088fd905c0b2da32c57c47c6373192b0f1a5ba38d32262bff"
+  },
+  "nodeGroups": [],
+  "id": "zyHXTBzB6Szr02MG",
+  "tags": []
+}
